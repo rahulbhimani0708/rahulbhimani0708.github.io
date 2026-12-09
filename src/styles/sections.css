@@ -1,0 +1,23 @@
+/* Section shells. Heights follow docs/DESIGN.md › Information architecture;
+   pinned heights (150vh / 200vh / 120vh) are applied in phase 4 with the scroll scenes. */
+.section {
+  position: relative;
+  padding-block: var(--section-pad);
+}
+
+.section--top {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding-top: calc(var(--nav-h) + var(--s-64));
+}
+
+.section--contact {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/* Phase 1 scaffold aid: shows the section boundaries until content lands. */
+.section + .section { border-top: 1px solid var(--line); }
+.section .container > .eyebrow:only-child { min-height: 40vh; }

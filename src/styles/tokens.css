@@ -1,0 +1,72 @@
+/* Design tokens — docs/DESIGN.md › Visual design system */
+:root {
+  /* Colour */
+  --bg: #05060a;
+  --bg-rgb: 5 6 10;
+  --surface: rgb(13 16 23 / 0.72);
+  --surface-blur: 12px;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #edeff5;
+  --text-dim: #8a93a6;
+  --signal: #5b8cff; /* AI accent */
+  --quantum: #b26bff; /* Quantum accent */
+  --heat: #ff7a45; /* Rare highlight: primary CTAs, contact point */
+  --scrim: rgb(var(--bg-rgb) / 0.4);
+
+  /* Per-section accent; overridden by [data-accent] */
+  --accent: var(--signal);
+
+  /* Type */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --fs-base: 17px;
+  --lh-base: 1.6;
+  --measure: 68ch;
+  --fs-hero: clamp(2.75rem, 7vw, 6rem);
+  --fs-h2: clamp(2rem, 4.5vw, 3.5rem);
+  --fs-h3: 1.375rem;
+  --fs-small: 0.875rem;
+  --fs-mono-xs: 12px;
+  --tracking-tight: -0.02em;
+
+  /* Spacing — 8px base scale */
+  --s-4: 4px;
+  --s-8: 8px;
+  --s-12: 12px;
+  --s-16: 16px;
+  --s-24: 24px;
+  --s-32: 32px;
+  --s-48: 48px;
+  --s-64: 64px;
+  --s-96: 96px;
+  --s-128: 128px;
+
+  /* Layout */
+  --max-w: 1200px;
+  --gutter: 24px;
+  --side-pad: 24px;
+  --section-pad: var(--s-128);
+  --nav-h: 64px;
+
+  /* Shape */
+  --radius-card: 16px;
+  --radius-btn: 12px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1); /* power2.inOut */
+}
+
+@media (max-width: 767px) {
+  :root {
+    --side-pad: 20px;
+    --section-pad: 80px;
+    --nav-h: 56px;
+  }
+}
+
+[data-accent='signal'] { --accent: var(--signal); }
+[data-accent='quantum'] { --accent: var(--quantum); }
+[data-accent='heat'] { --accent: var(--heat); }
