@@ -9,6 +9,8 @@ html {
   text-size-adjust: 100%;
   scroll-padding-top: var(--nav-h);
   background: var(--bg);
+  /* Reserve the scrollbar's space so scroll-locking (overlay, mobile menu) never changes the viewport width. */
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -116,6 +118,11 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* Skip-link target: focusable (tabindex="-1") so the next Tab starts inside main, but no ring around the whole page. */
 main:focus { outline: none; }
+
+/* Programmatic focus (sections after in-page navigation, overlay titles): no ring.
+   Real interactive elements keep their :focus-visible ring. */
+[tabindex='-1']:focus:not(:focus-visible),
+section[tabindex='-1']:focus { outline: none; }
 
 /* Form fields marked invalid after interaction (src/ui/form.ts). A thicker border, not only a colour change. */
 .field__input[aria-invalid='true'] {

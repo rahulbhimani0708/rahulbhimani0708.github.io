@@ -340,3 +340,48 @@ select.field__input option { background: #0d1017; }
 .detail__media video { width: 100%; border-radius: var(--radius-card); border: 1px solid var(--line); }
 
 html.has-overlay { overflow: hidden; }
+
+/* ---------- Scene split layout for pinned sections (scene workstream) ----------
+   Desktop only, and only while the scene is live (.is-scene-split is added by
+   src/sections/choreography.ts under the same SPLIT_QUERY): each pinned section fits one screen,
+   text + card deck in the left column, the 3D shape in the empty right column. Cards share one grid
+   cell and step one at a time (opacity / y from GSAP). Without JS, with reduced motion or on small
+   screens none of this applies and the normal layout above is used. */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .section.is-scene-split {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    padding-block: calc(var(--nav-h) + var(--s-24)) var(--s-32);
+  }
+  .is-scene-split > .container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--s-64);
+  }
+  .is-scene-split > .container > * { grid-column: 1; }
+  .is-scene-split .section__head { margin-bottom: var(--s-32); gap: var(--s-16); }
+  .is-scene-split .card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'deck';
+  }
+  .is-scene-split .card-grid > .card { grid-area: deck; }
+  .is-scene-split .card-grid > .card:not(.is-step-active) { pointer-events: none; }
+  .is-scene-split .section__foot { margin-top: var(--s-24); }
+}
+/* Short desktop screens (e.g. 1536×646): tighten type so the pinned screen still fits. */
+@media (min-width: 1024px) and (min-height: 560px) and (max-height: 820px) {
+  .is-scene-split .section__title { font-size: clamp(2rem, 2.2vw + 1.2vh, 2.75rem); }
+  .is-scene-split .section__body { font-size: 1rem; }
+  .is-scene-split .section__head { gap: var(--s-12); margin-bottom: var(--s-24); }
+  .is-scene-split .card { padding: var(--s-24); }
+  .is-scene-split .section__foot { margin-top: var(--s-16); }
+}
+
+/* Small screens with the live scene (.is-scene-stage from choreography.ts): reserve a stage above the
+   heading of Aillegent, Quantum and Teaching, where the 3D shape sits, clear of text and cards. */
+.section.is-scene-stage { padding-top: calc(var(--section-pad) * 0.5 + 40vh); }
+@supports (height: 1svh) {
+  .section.is-scene-stage { padding-top: calc(var(--section-pad) * 0.5 + 40svh); }
+}

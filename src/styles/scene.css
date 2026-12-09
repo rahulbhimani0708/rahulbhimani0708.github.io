@@ -34,9 +34,9 @@ body { background: transparent; }
 .scene.is-hidden .scene__canvas,
 .scene.is-fallback .scene__canvas { display: none; }
 
-/* ---------- Fallback (no WebGL / reduced motion): static gradient ----------
-   TODO(rahul): add the pre-rendered /hero.webp from docs/DESIGN.md (render of the particle name) and
-   layer it here as `url('/hero.webp') center / cover no-repeat` above the gradient. */
+/* ---------- Fallback (no WebGL / reduced motion): a still of the particle name over a gradient ----------
+   /hero.webp is a render of the assembled name (captured with the dev hook `?capture=hero`).
+   If it's missing, the gradient underneath is the whole fallback. */
 .scene.is-fallback {
   background:
     radial-gradient(60% 50% at 78% 18%, rgb(91 140 255 / 0.16), transparent 70%),
@@ -44,28 +44,51 @@ body { background: transparent; }
     radial-gradient(35% 30% at 50% 50%, rgb(91 140 255 / 0.05), transparent 70%),
     var(--bg);
 }
+.scene.is-fallback::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/hero.webp') 70% 40% / cover no-repeat;
+  opacity: 0.4;
+  -webkit-mask-image: radial-gradient(70% 70% at 65% 45%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(70% 70% at 65% 45%, #000 40%, transparent 100%);
+}
 
-/* ---------- Text scrim: 40% --bg behind text blocks so bloom never drops contrast ---------- */
-html:not([data-scene-tier='fallback']) :is(.hero__eyebrow, .hero__headline, .hero__sub),
-html:not([data-scene-tier='fallback']) .section__head,
-html:not([data-scene-tier='fallback']) .contact__intro,
-html:not([data-scene-tier='fallback']) .cap-group,
-html:not([data-scene-tier='fallback']) .section__foot {
+/* ---------- Text scrim: a soft --bg panel (at least 40%) behind heading + body blocks ----------
+   A blurred-edge radial panel on ::before; nothing is clipped (no overflow on these blocks). */
+html:not([data-scene-tier='fallback']) :is(.hero, .section__head, .contact__intro, .cap-group) {
   position: relative;
   isolation: isolate;
 }
-html:not([data-scene-tier='fallback']) :is(.hero__eyebrow, .hero__headline, .hero__sub)::before,
-html:not([data-scene-tier='fallback']) .section__head::before,
-html:not([data-scene-tier='fallback']) .contact__intro::before,
-html:not([data-scene-tier='fallback']) .cap-group::before {
+html:not([data-scene-tier='fallback']) :is(.hero, .section__head, .contact__intro, .cap-group)::before {
   content: '';
   position: absolute;
-  inset: -8px -16px;
   z-index: -1;
-  border-radius: 24px;
-  background: var(--scrim);
-  box-shadow: 0 0 48px 32px var(--scrim);
+  inset: -48px -72px;
+  border-radius: 48px;
+  background: radial-gradient(closest-side, rgb(var(--bg-rgb) / 0.78), rgb(var(--bg-rgb) / 0.62) 55%, rgb(var(--bg-rgb) / 0.4) 80%, transparent);
   pointer-events: none;
+}
+/* The hero box spans the container; keep its panel on the text column. */
+html:not([data-scene-tier='fallback']) .hero::before {
+  right: auto;
+  width: min(calc(100% + 144px), 62rem);
+}
+html:not([data-scene-tier='fallback']) .cap-group::before { inset: -24px -32px; }
+@media (max-width: 767px) {
+  html:not([data-scene-tier='fallback']) :is(.hero, .section__head, .contact__intro, .cap-group)::before {
+    inset: -32px -20px;
+    background: radial-gradient(closest-side, rgb(var(--bg-rgb) / 0.8), rgb(var(--bg-rgb) / 0.6) 70%, transparent);
+  }
+  html:not([data-scene-tier='fallback']) .hero::before { width: auto; right: -20px; }
+}
+
+/* Backdrop blur re-composites every frame over the moving canvas; lighter tiers use a denser
+   solid surface instead (same look, no per-frame blur). */
+html:is([data-scene-tier='medium'], [data-scene-tier='low']) .card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(13 16 23 / 0.9);
 }
 
 /* ---------- Scene-linked hints (attributes set by src/sections/choreography.ts) ---------- */

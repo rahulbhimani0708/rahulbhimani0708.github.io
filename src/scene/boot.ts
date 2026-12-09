@@ -3,9 +3,11 @@ import { destroySmoothScroll, initSmoothScroll } from '../motion/smooth';
 import { initChoreography } from '../sections/choreography';
 import { prefersReducedMotion } from '../ui/prefs';
 import { emitScene } from './events';
-import type { ShapeData, ShapeName, ShapeRequest, ShapeResponse, ViewInfo } from './kinds';
+import type { NameMask, ShapeData, ShapeName, ShapeRequest, ShapeResponse, ViewInfo } from './kinds';
+import { measureLayout, nameLines, type SceneLayout } from './layout';
 import { buildNameMask } from './nameMask';
 import type { Stage } from './Stage';
+import { sceneState } from './state';
 import { TIERS, guessTier, hasWebGL2, type TierName } from './tier';
 import { computeView } from './view';
 
@@ -27,6 +29,10 @@ let loading = false;
 let webgl = hasWebGL2();
 let tier: TierName | null = null;
 let teardownChoreography: (() => void) | null = null;
+let nameAspect = 0.2;
+/** Dev-only `?capture=og|hero`: a still of the assembled name for og-image.png / hero.webp. */
+const CAPTURE_SIZES = { og: [1200, 630], hero: [1600, 900] } as const;
+let capture: keyof typeof CAPTURE_SIZES | null = null;
 
 export function initScene(): void {
   if (root) return;
@@ -38,6 +44,14 @@ export function initScene(): void {
   canvas.setAttribute('aria-hidden', 'true');
   root.append(canvas);
   document.body.prepend(root);
+
+  if (import.meta.env.DEV) {
+    const q = new URLSearchParams(location.search).get('capture');
+    if (q === 'og' || q === 'hero') {
+      startCapture(q);
+      return;
+    }
+  }
 
   const apply = () => (prefersReducedMotion() ? goStatic() : goLive());
   window.addEventListener('rb:motionchange', apply);
@@ -114,6 +128,7 @@ async function loadStage(): Promise<void> {
   const w = root.clientWidth || window.innerWidth;
   const h = root.clientHeight || window.innerHeight;
   const view = computeView(w, h);
+  sceneState.layout ??= measureLayout();
 
   const [{ Stage }, shapes] = await Promise.all([import('./Stage'), shapesFor(count, view)]);
 
@@ -123,14 +138,27 @@ async function loadStage(): Promise<void> {
     count,
     shapes: shapes as Shapes,
     view,
-    requestShapes: (v, only) => shapesFor(count, v, only),
+    nameAspect,
+    capture: Boolean(capture),
+    requestShapes: async (v, only) => {
+      const res = await shapesFor(count, v, only);
+      if (stage) stage.director.nameAspect = nameAspect;
+      return res;
+    },
     onTierChange: (next) => {
       tier = next;
       if (html.dataset.sceneTier !== 'fallback') html.dataset.sceneTier = next;
     },
   });
   root.classList.add('is-ready');
-  if (import.meta.env.DEV) Object.assign(window, { __scene: { stage, state: (await import('./state')).sceneState } });
+  if (import.meta.env.DEV) {
+    const s = stage;
+    Object.assign(window, { __scene: { stage, state: sceneState } });
+    if (capture) {
+      Object.assign(window, { __capture: (type?: string, quality?: number) => s.capture(type, quality) });
+      return;
+    }
+  }
   if (prefersReducedMotion() || html.dataset.sceneTier === 'fallback') {
     stage.setActive(false);
     return;
@@ -169,9 +197,12 @@ function getWorker(): Worker | null {
 /** Builds shapes once in a Web Worker; falls back to the main thread if workers are unavailable. */
 async function shapesFor(count: number, view: ViewInfo, only?: ShapeName[]): Promise<ShapeResponse['shapes']> {
   const needsName = !only || only.includes('name');
-  const mask = needsName
-    ? await buildNameMask(person.name.toUpperCase(), view.hw / view.hh < 0.9)
-    : { pts: new Float32Array(0), aspect: 0.2 };
+  let mask: NameMask = { pts: new Float32Array(0), aspect: nameAspect };
+  if (needsName) {
+    const slot = (sceneState.layout ?? measureLayout()).name;
+    mask = await buildNameMask(person.name.toUpperCase(), !capture && nameLines(slot) === 2);
+    nameAspect = mask.aspect;
+  }
   const req: Omit<ShapeRequest, 'id'> = { count, view, mask, only };
   const w = getWorker();
   if (w) {
@@ -187,4 +218,28 @@ async function shapesFor(count: number, view: ViewInfo, only?: ShapeName[]): Pro
   }
   const { buildShapes } = await import('./shapes');
   return buildShapes(req);
+}
+
+// --- Dev-only still capture --------------------------------------------------
+
+/**
+ * `?capture=og` (1200×630) or `?capture=hero` (1600×900): the canvas sits on top at exactly that size,
+ * the name is rendered fully assembled with no drift, and `await window.__capture('image/webp')`
+ * returns the frame as a data URL. Not part of production builds.
+ */
+function startCapture(kind: keyof typeof CAPTURE_SIZES): void {
+  capture = kind;
+  const [w, h] = CAPTURE_SIZES[kind];
+  Object.assign(root.style, { position: 'fixed', left: '0', top: '0', width: `${w}px`, height: `${h}px`, zIndex: '2147483647' });
+  const layout: SceneLayout = {
+    width: w,
+    height: h,
+    split: false,
+    name: { x: w * 0.08, y: h * 0.12, w: w * 0.84, h: h * 0.76 },
+    content: { x: 0, y: 0, w, h },
+  };
+  sceneState.layout = layout;
+  tier = 'high';
+  html.dataset.sceneTier = 'high';
+  loadStage().catch(fail);
 }

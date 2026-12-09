@@ -1,14 +1,17 @@
 /**
  * Custom cursor (fine pointers with full motion only): a 10px dot plus a 36px ring that lags.
  * The ring grows over links/buttons and shows "View" (from src/content via markup) over project
- * cards and linked quantum tiles. The native cursor and focus rings are left untouched; the
- * custom cursor hides while the keyboard is in use and on touch input.
+ * cards and linked quantum tiles. While the custom cursor is showing it replaces the native one
+ * (html.cursor-on → cursor: none), except over text fields, where the native I-beam returns and the
+ * custom cursor steps aside. It hides while the keyboard is in use and on touch input, and the
+ * native cursor comes back whenever it is hidden. Focus rings are never touched.
  */
 import { gsap, onMotionEnvChange, pointerFxAllowed } from './motionEnv';
 
 const html = document.documentElement;
 const LINK = 'a[href], button, [role="button"], label[for], select, summary';
 const VIEW = '.project, .q-tile.is-linked';
+const TEXT = 'input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea, [contenteditable="true"]';
 
 export function initCursor(): void {
   const root = document.querySelector<HTMLElement>('[data-cursor]');
@@ -20,7 +23,14 @@ export function initCursor(): void {
   let placed = false;
   let dotX: gsap.QuickToFunc, dotY: gsap.QuickToFunc, ringX: gsap.QuickToFunc, ringY: gsap.QuickToFunc;
 
-  const show = (v: boolean) => root.classList.toggle('is-visible', v);
+  const syncNative = () => {
+    const live = root.classList.contains('is-visible') && !root.classList.contains('is-hidden');
+    html.classList.toggle('cursor-on', on && live);
+  };
+  const show = (v: boolean) => {
+    root.classList.toggle('is-visible', v);
+    syncNative();
+  };
 
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === 'touch') {
@@ -44,6 +54,7 @@ export function initCursor(): void {
     if (!t?.closest) return;
     const a = t.closest(LINK);
     const view = !!t.closest(VIEW) && (!a || a.classList.contains('stretched') || a.hasAttribute('data-project-link'));
+    root.classList.toggle('is-text', !!t.closest(TEXT));
     root.classList.toggle('is-view', view);
     root.classList.toggle('is-link', !view && !!a);
   };
@@ -52,7 +63,10 @@ export function initCursor(): void {
   const onUp = () => root.classList.remove('is-down');
   const onLeave = () => show(false);
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Tab') root.classList.add('is-hidden');
+    if (e.key === 'Tab') {
+      root.classList.add('is-hidden');
+      syncNative();
+    }
   };
 
   const enable = () => {
@@ -76,8 +90,8 @@ export function initCursor(): void {
     if (!on) return;
     on = false;
     placed = false;
-    html.classList.remove('has-cursor');
-    root.classList.remove('is-visible', 'is-view', 'is-link', 'is-down', 'is-hidden');
+    html.classList.remove('has-cursor', 'cursor-on');
+    root.classList.remove('is-visible', 'is-view', 'is-link', 'is-text', 'is-down', 'is-hidden');
     gsap.killTweensOf([dot, ring]);
     window.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerover', onOver);

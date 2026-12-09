@@ -10,7 +10,8 @@
   transition: border-color 0.3s var(--ease-out);
 }
 .card:hover,
-.card:focus-within {
+.card:focus-within,
+[data-scene-lit].card:is(:hover, :focus-within) { /* beats the scene's 32% "lit" border */
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
@@ -64,6 +65,17 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
+}
+
+/* Hero eyebrow: the three roles must read within 5 seconds, even over the particle field. */
+.eyebrow.hero__eyebrow {
+  color: var(--signal);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 10px var(--bg), 0 0 2px var(--bg);
+}
+@media (max-width: 479px) {
+  .eyebrow.hero__eyebrow { font-size: 13px; }
 }
 
 /* ---------- Stat chip (only figures Rahul confirms) ---------- */
@@ -186,9 +198,11 @@
     z-index: 1;
     flex-direction: column;
     align-items: flex-start;
-    justify-content: center;
+    justify-content: flex-start;
     gap: var(--s-48);
-    padding: var(--nav-h) var(--side-pad) var(--s-48);
+    padding: calc(var(--nav-h) + var(--s-32)) var(--side-pad) var(--s-48); /* ~96px clear of the bar */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--bg);
     opacity: 0;
     visibility: hidden;
@@ -201,6 +215,12 @@
   }
   .js .nav__links { flex-direction: column; gap: var(--s-16); }
   .js .nav__link { font-family: var(--font-display); font-size: 2.25rem; font-weight: 600; color: var(--text); }
+
+  /* Short phones (e.g. 390×640): tighten so the CTA stays on screen. */
+  @media (max-height: 720px) {
+    .js .nav__menu { gap: var(--s-32); }
+    .js .nav__links { gap: var(--s-4); }
+  }
 
   /* No JS: links stay reachable as a scrollable row. */
   .no-js .nav__menu { overflow-x: auto; gap: var(--s-16); }
@@ -232,6 +252,29 @@
   color: var(--text-dim);
   transition: color 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
 }
-.footer__motion:hover,
-.footer__motion[aria-pressed='true'] { color: var(--text); border-color: color-mix(in srgb, var(--signal) 40%, transparent); }
+.footer__motion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-8);
+}
+/* State glyph (decorative; the accessible state is aria-pressed, the name stays "Reduce motion"). */
+.footer__motion::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  transition: background-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+.footer__motion:hover { color: var(--text); border-color: color-mix(in srgb, var(--signal) 40%, transparent); }
+.footer__motion[aria-pressed='true'] {
+  color: var(--signal);
+  border-color: var(--signal);
+  background: color-mix(in srgb, var(--signal) 12%, transparent);
+}
+.footer__motion[aria-pressed='true']::before {
+  background: var(--signal);
+  box-shadow: inset 0 0 0 2px var(--bg);
+}
 .no-js .footer__motion { display: none; }

@@ -30,6 +30,8 @@ uniform float uHue;
 uniform float uHeat;
 uniform float uDim;
 uniform float uRecede;
+uniform float uNameGain;
+uniform float uFieldGain; // fewer px per particle on small screens → dimmer field
 
 attribute vec3 aFrom;
 attribute vec3 aTo;
@@ -111,7 +113,7 @@ vec3 resolve(vec3 p, vec4 m, out float b, out float w) {
   w = 0.0;
   if (kind < 0.5) { // FIELD: vertical parallax, wrapped
     p.y = mod(p.y + uParallax * (0.3 + 0.7 * t) + e, 2.0 * e) - e;
-    b = 0.55 + 0.9 * t;
+    b = (0.55 + 0.9 * t) * uFieldGain;
   } else if (kind < 1.5) { // HUB
     float lit = pick(uLayer, g);
     b = 0.45 + 0.9 * lit;
@@ -159,12 +161,11 @@ vec3 resolve(vec3 p, vec4 m, out float b, out float w) {
   } else if (kind < 12.5) { // CORE
     b = 0.45;
   } else if (kind < 13.5) { // POINT: burst outward on form success
-    vec3 c = vec3(g, t, 0.0); // cluster centre stored in meta
-    p += normalize(p - c + 1e-5) * uBurst * (1.2 + aSeed * 3.8);
+    p += normalize(p + 1e-5) * uBurst * (1.2 + aSeed * 3.8);
     b = 0.14 + 0.6 * uBurst;
     w = 0.25;
-  } else if (kind < 14.5) { // NAME
-    b = 1.0;
+  } else if (kind < 14.5) { // NAME: gain keeps small / dense names from saturating into a slab
+    b = uNameGain;
   } else { // CLOUD
     b = 0.45;
   }

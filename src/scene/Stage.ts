@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import { Color, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { Director } from './director';
 import { emitScene } from './events';
-import type { ShapeData, ShapeName, ViewInfo } from './kinds';
+import { SHAPE_NAMES, type ShapeData, type ShapeName, type ViewInfo } from './kinds';
 import { Particles, type Palette } from './Particles';
 import type { Post } from './post';
 import { TIERS, type TierName, type TierSpec } from './tier';
@@ -13,9 +13,13 @@ export interface StageOptions {
   count: number;
   shapes: Record<ShapeName, ShapeData>;
   view: ViewInfo;
+  /** Name mask height / width (1 or 2 lines). */
+  nameAspect: number;
   /** Rebuild some shapes for a new view (big aspect change); resolves with the new buffers. */
   requestShapes: (view: ViewInfo, only: ShapeName[]) => Promise<Partial<Record<ShapeName, ShapeData>>>;
   onTierChange: (tier: TierName) => void;
+  /** Dev-only still capture (og-image / hero.webp): keeps the drawing buffer readable. */
+  capture?: boolean;
 }
 
 /** Hex colour → raw (non-colour-managed) RGB, so particles match the CSS tokens exactly. */
@@ -27,6 +31,16 @@ function cssColor(name: string, fallback: string): Vector3 {
 
 const BASE_SIZE = 44;
 const POINTER_RADIUS = 120;
+
+interface Probe {
+  on: boolean;
+  warm: number;
+  frames: number;
+  start: number;
+  windows: number;
+  bad: number;
+  worst: number;
+}
 
 /**
  * Renderer, camera, resize, quality tier and render loop.
@@ -43,6 +57,7 @@ export class Stage {
   started = false;
 
   private post: Post | null = null;
+  private postReady: Promise<void> = Promise.resolve();
   private postToken = 0;
   private shapeAspect: number;
   private width = 1;
@@ -50,8 +65,9 @@ export class Stage {
   private time = 0;
   private running = false;
   private flags = { active: true, docVisible: !document.hidden, onScreen: true, overlay: false, lost: false };
-  private probe = { on: false, warm: 0, frames: 0, start: 0, runs: 0 };
-  private introTween: gsap.core.Tween | gsap.core.Tween[] | null = null;
+  private probe: Probe = { on: false, warm: 0, frames: 0, start: 0, windows: 0, bad: 0, worst: Infinity };
+  private probed = false;
+  private introTween: gsap.core.Tween | null = null;
   private resizeQueued = false;
   private io: IntersectionObserver;
   private readonly cleanups: (() => void)[] = [];
@@ -71,6 +87,7 @@ export class Stage {
       depth: false,
       stencil: false,
       powerPreference: 'high-performance',
+      preserveDrawingBuffer: Boolean(opts.capture),
     });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     const bg = cssColor('--bg', '#05060a');
@@ -86,9 +103,11 @@ export class Stage {
     this.particles = new Particles(opts.count, opts.shapes, palette);
     this.scene.add(this.particles.points);
     this.director = new Director(this.particles, this.particles.points);
+    this.director.nameAspect = opts.nameAspect;
 
     this.applyTier(this.tier, false);
     this.resize(true);
+    this.warmUp();
 
     // --- listeners ---
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, opt?: AddEventListenerOptions) => {
@@ -141,10 +160,9 @@ export class Stage {
     });
   }
 
-  /** Start rendering and measure fps for one second to settle the tier. */
+  /** Start the render loop. The fps probe starts once the intro has finished (see beginProbe). */
   start(): void {
     this.started = true;
-    this.probe = { on: true, warm: 0, frames: 0, start: 0, runs: 0 };
     this.sync();
   }
 
@@ -167,11 +185,13 @@ export class Stage {
       p.setPair('field', 'field');
       p.morph = 1;
       emitScene('assembled');
+      gsap.delayedCall(0.8, () => this.beginProbe());
       return;
     }
     this.director.beginIntro(() => {
       this.killIntro();
       emitScene('assembled');
+      gsap.delayedCall(0.5, () => this.beginProbe());
     });
     p.setPair('cloud', 'name');
     p.morph = 0;
@@ -196,6 +216,38 @@ export class Stage {
     });
   }
 
+  /**
+   * Dev-only: freeze the fully assembled name (no drift, no pointer) at the canvas's current size
+   * and return it as an image data URL.
+   */
+  async capture(type = 'image/png', quality = 0.92): Promise<string> {
+    const p = this.particles;
+    const u = p.uniforms;
+    this.killIntro();
+    gsap.killTweensOf(u.uAlpha);
+    this.renderer.setPixelRatio(1);
+    u.uPixelRatio.value = 1;
+    this.resize(true);
+    await this.postReady;
+    this.director.frozen = false;
+    this.director.maxNameScale = 3;
+    p.setPair('cloud', 'name');
+    p.morph = 1;
+    this.director.introActive = true;
+    this.director.update(0, 0, 0);
+    this.director.frozen = true;
+    this.particles.points.rotation.set(0, 0, 0);
+    u.uDrift.value = 0;
+    u.uTime.value = 0;
+    u.uAlpha.value = 1;
+    u.uPointerOn.value = 0;
+    this.running = false;
+    gsap.ticker.remove(this.tick);
+    if (this.post) this.post.render(0);
+    else this.renderer.render(this.scene, this.camera);
+    return this.canvas.toDataURL(type, quality);
+  }
+
   dispose(): void {
     this.running = false;
     gsap.ticker.remove(this.tick);
@@ -209,47 +261,61 @@ export class Stage {
 
   // ---------------------------------------------------------------------------
 
-  private killIntro(): void {
-    if (this.introTween) {
-      const list = Array.isArray(this.introTween) ? this.introTween : [this.introTween];
-      list.forEach((t) => t.kill());
+  /** Upload every shape's buffers and compile the program now, so no morph pays for it mid-scroll. */
+  private warmUp(): void {
+    const p = this.particles;
+    const alpha = p.uniforms.uAlpha.value;
+    p.uniforms.uAlpha.value = 0;
+    for (const name of SHAPE_NAMES) {
+      p.setPair(name, name);
+      this.renderer.render(this.scene, this.camera);
     }
+    p.setPair('field', 'field');
+    p.uniforms.uAlpha.value = alpha;
+  }
+
+  private killIntro(): void {
+    this.introTween?.kill();
     this.introTween = null;
     gsap.killTweensOf(this.particles.uniforms.uMorph);
   }
 
   private sync(): void {
     const f = this.flags;
-    const should = f.active && f.docVisible && f.onScreen && !f.overlay && !f.lost;
+    const should = this.started && f.active && f.docVisible && f.onScreen && !f.overlay && !f.lost;
     if (should === this.running) return;
     this.running = should;
-    if (should) {
-      gsap.ticker.add(this.tick);
-      // Restart a probe interrupted by a hidden tab.
-      if (this.probe.on) this.probe.warm = this.probe.frames = 0;
-    } else {
-      gsap.ticker.remove(this.tick);
-    }
+    if (should) gsap.ticker.add(this.tick);
+    else gsap.ticker.remove(this.tick);
+    // A paused probe starts its current window again.
+    this.probe.warm = 0;
   }
 
   private tick = (_t: number, deltaMs: number): void => {
     const dt = Math.min(0.1, Math.max(0, deltaMs / 1000));
     this.time += dt;
-    const u = this.particles.uniforms;
-    u.uTime.value = this.time;
+    this.particles.uniforms.uTime.value = this.time;
     this.director.update(dt, this.time, window.scrollY);
     if (this.post) this.post.render(this.time);
     else this.renderer.render(this.scene, this.camera);
     if (this.probe.on) this.measure();
   };
 
-  /** 1-second fps probe after a short warm-up (shader compile, first uploads). Can only lower the tier. */
+  /** One probe per session, after the intro, with every shape already on the GPU. */
+  private beginProbe(): void {
+    if (this.probed || this.opts.capture) return;
+    this.probed = true;
+    this.probe = { on: true, warm: 0, frames: 0, start: 0, windows: 0, bad: 0, worst: Infinity };
+  }
+
+  /**
+   * 1-second windows after a warm-up. Steps down at most once per session, and only after two
+   * consecutive bad seconds: high → medium below 50 fps; to low only when clearly below 30 fps.
+   */
   private measure(): void {
     const p = this.probe;
     const now = performance.now();
-    // Measure the full cost of the tier: wait for the post-processing chunk on blooming tiers.
-    if (this.tier.bloom > 0 && !this.post) p.warm = 0;
-    if (p.warm < 30) {
+    if ((this.tier.bloom > 0 && !this.post) || p.warm < 20) {
       p.warm++;
       p.start = now;
       p.frames = 0;
@@ -259,21 +325,26 @@ export class Stage {
     const elapsed = now - p.start;
     if (elapsed < 1000) return;
     const fps = (p.frames * 1000) / elapsed;
-    p.runs++;
-    if (import.meta.env.DEV) console.debug(`[scene] fps probe ${p.runs}: ${fps.toFixed(1)} on ${this.tier.name}`);
-    let next: TierSpec = this.tier;
-    // One step per probe: start-up hitches can make a single second look worse than it is.
-    if (this.tier.name === 'high' && fps < 50) next = TIERS.medium;
-    else if (this.tier.name === 'medium' && fps < 40) next = TIERS.low;
-    const downgraded = next !== this.tier;
-    if (downgraded) {
+    p.windows++;
+    p.start = now;
+    p.frames = 0;
+    if (import.meta.env.DEV) console.debug(`[scene] fps probe ${p.windows}: ${fps.toFixed(1)} on ${this.tier.name}`);
+
+    const limit = this.tier.name === 'high' ? 50 : this.tier.name === 'medium' ? 30 : 0;
+    if (fps < limit) {
+      p.bad++;
+      p.worst = Math.min(p.worst, fps);
+    } else {
+      p.bad = 0;
+    }
+    if (p.bad >= 2) {
+      const next = this.tier.name === 'high' && p.worst >= 30 ? TIERS.medium : TIERS.low;
       this.applyTier(next, true);
       this.opts.onTierChange(next.name);
+      p.on = false;
+      return;
     }
-    // Re-check once after a downgrade, unless already at the floor.
-    p.on = downgraded && next.name !== 'low' && p.runs < 3;
-    p.warm = 0;
-    p.frames = 0;
+    if (p.windows >= 4 || (p.bad === 0 && p.windows >= 2)) p.on = false;
   }
 
   private applyTier(spec: TierSpec, resize: boolean): void {
@@ -293,8 +364,11 @@ export class Stage {
     const token = ++this.postToken;
     this.post?.dispose();
     this.post = null;
-    if (spec.bloom <= 0) return;
-    import('./post')
+    if (spec.bloom <= 0) {
+      this.postReady = Promise.resolve();
+      return;
+    }
+    this.postReady = import('./post')
       .then(({ createPost }) => {
         if (token !== this.postToken) return;
         this.post = createPost(this.renderer, this.scene, this.camera, { bloomScale: spec.bloom, grain: spec.grain });
@@ -328,6 +402,7 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h, this.renderer.getPixelRatio());
+    this.director.setView(view, w, h);
 
     const u = this.particles.uniforms;
     u.uRes.value.set(w, h);
@@ -337,10 +412,10 @@ export class Stage {
 
     // Big aspect change (rotation, window snap): rebuild the view-dependent shapes off-thread.
     const aspect = w / h;
-    if (Math.abs(Math.log(aspect / this.shapeAspect)) > 0.25) {
+    if (!this.opts.capture && Math.abs(Math.log(aspect / this.shapeAspect)) > 0.25) {
       this.shapeAspect = aspect;
       this.opts
-        .requestShapes(view, ['field', 'name', 'cloud', 'point'])
+        .requestShapes(view, ['field', 'name', 'cloud'])
         .then((shapes) => this.particles.updateShapes(shapes))
         .catch(() => {});
     }

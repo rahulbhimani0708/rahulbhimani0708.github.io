@@ -61,6 +61,8 @@ function makeUniforms(palette: Palette) {
     uHeat: { value: 0 },
     uDim: { value: 1 },
     uRecede: { value: 0 },
+    uNameGain: { value: 1 },
+    uFieldGain: { value: 1 },
   } satisfies Record<string, IUniform>;
 }
 
@@ -122,6 +124,10 @@ export class Particles {
 
   set morph(v: number) {
     this.uniforms.uMorph.value = v;
+  }
+
+  get drawCount(): number {
+    return Math.min(this.count, this.geometry.drawRange.count);
   }
 
   /** Draw only the first n particles (shapes are shuffled, so any prefix is an even subsample). */

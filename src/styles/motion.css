@@ -118,7 +118,8 @@ html.has-overlay .cursor { opacity: 0; }
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--bg);
+  color: var(--text);
+  text-shadow: 0 0 6px var(--bg);
   opacity: 0;
   transform: scale(0.6);
   transition: opacity 0.25s var(--ease-out), transform 0.45s var(--ease-out);
@@ -128,16 +129,22 @@ html.has-overlay .cursor { opacity: 0; }
   border-color: color-mix(in srgb, var(--signal) 70%, transparent);
 }
 .cursor.is-view .cursor__ring-shape {
-  transform: scale(2.2);
-  background: var(--signal);
-  border-color: transparent;
+  /* ~64px translucent lens (no blur): the title / link under the pointer stays readable. */
+  transform: scale(1.78);
+  background: rgb(91 140 255 / 0.18); /* --signal at 18% */
+  border-color: color-mix(in srgb, var(--signal) 60%, transparent);
 }
 .cursor.is-view .cursor__label { opacity: 1; transform: none; }
 .cursor.is-view .cursor__dot { opacity: 0; }
 .cursor.is-down .cursor__ring-shape { transform: scale(0.85); }
-.cursor.is-view.is-down .cursor__ring-shape { transform: scale(2); }
+.cursor.is-view.is-down .cursor__ring-shape { transform: scale(1.6); }
+/* Over text fields the native I-beam takes over. */
+html.has-cursor .cursor.is-text { opacity: 0; }
 
-/* Over a "View" target the ring replaces the native pointer so the label stays readable.
-   Real links inside the card (e.g. "Kaggle profile ↗") keep the native hand. */
-html.has-cursor :is(.project, .q-tile.is-linked),
-html.has-cursor :is(.project, .q-tile.is-linked) .stretched { cursor: none; }
+/* Native cursor: replaced only while the custom one is actually showing (not in keyboard mode,
+   not over the project overlay, which sits above the custom cursor). */
+html.cursor-on:not(.has-overlay),
+html.cursor-on:not(.has-overlay) * { cursor: none !important; }
+html.cursor-on:not(.has-overlay) :is(input:not([type='checkbox'], [type='radio'], [type='submit'], [type='button']), textarea, [contenteditable='true']) {
+  cursor: text !important;
+}
