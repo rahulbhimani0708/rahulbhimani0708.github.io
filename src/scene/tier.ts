@@ -38,6 +38,8 @@ export function guessTier(): TierName {
 
   if (nav.connection?.saveData) return 'low';
   if (coarse && minSide < 600) return 'low';
+  // Phone-sized screen and viewport, even without a coarse pointer (e.g. emulated or stylus devices).
+  if (screen.width < 768 && window.innerWidth < 600) return 'low';
   if (coarse || cores < 6 || memory < 4 || maxSide < 1280) return 'medium';
   return 'high';
 }

@@ -3,12 +3,17 @@
  * Fine pointers with full motion only; the contact form card is excluded.
  * Only rotationX/rotationY are touched, so GSAP tweens from other workstreams on the same card compose.
  */
-import { gsap, onMotionEnvChange, pointerFxAllowed } from './motionEnv';
+import { gsap, onMotionEnvChange, pointerFxAllowed, whenIdle } from './motionEnv';
 
 const MAX = 6;
 const SELECTOR = '.card:not(.form)';
 
+/** Deferred to idle time after load: none of this is needed for first paint. */
 export function initTilt(): void {
+  whenIdle(setupTilt);
+}
+
+function setupTilt(): void {
   const cards = Array.from(document.querySelectorAll<HTMLElement>(SELECTOR)).filter((c) => !c.closest('.overlay'));
   if (!cards.length) return;
 

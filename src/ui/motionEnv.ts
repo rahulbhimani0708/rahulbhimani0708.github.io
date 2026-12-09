@@ -37,3 +37,17 @@ export function rafThrottle(fn: () => void): () => void {
     });
   };
 }
+
+/**
+ * Runs `fn` once the page has loaded and the main thread is idle (requestIdleCallback with a
+ * 1500ms timeout; setTimeout where rIC is missing). Keeps non-critical motion setup off the
+ * critical path so the hero paints and LCP fires without waiting for it.
+ */
+export function whenIdle(fn: () => void): void {
+  const schedule = () => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => fn(), { timeout: 1500 });
+    else setTimeout(fn, 200);
+  };
+  if (document.readyState === 'complete') schedule();
+  else window.addEventListener('load', schedule, { once: true });
+}

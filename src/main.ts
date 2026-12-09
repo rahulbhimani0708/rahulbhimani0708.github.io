@@ -40,7 +40,7 @@ import { initProgress } from './ui/progress';
 import { initReveal } from './ui/reveal';
 import { initTilt } from './ui/tilt';
 
-initReveal(); // first: hands the hero from the CSS load gate to GSAP as early as possible
+initReveal(); // below-fold reveals; setup deferred to idle after load (hero entrance is CSS-only)
 initProgress();
 initActiveNav();
 initCursor();

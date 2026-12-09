@@ -1,18 +1,34 @@
-/* UI motion (phase 5): hero load gate, line masks, scroll cue, custom cursor.
-   Everything here is opt-in from JS or gated on `.js` + full motion, so no-JS and reduced-motion
-   visitors always see the content in its natural state. */
+/* UI motion (phase 5): hero entrance, line masks, scroll cue, custom cursor.
+   Nothing here ever hides content: the hero entrance is transform-only CSS, and everything else is
+   opt-in from JS, so no-JS and reduced-motion visitors always see the content in its natural state. */
 
-/* ---------- Hero load gate ----------
-   Holds nav + hero text invisible only until reveal.ts has set its start states (html.ui-ready).
-   If the script never runs, the failsafe animation shows everything after 2s. */
+/* ---------- Hero entrance (CSS only, starts at parse time) ----------
+   Transform-only rise: opacity is never touched, so the hero text is painted on the first frame
+   and LCP never waits for JavaScript. `backwards` fill applies the start offset during each delay
+   and leaves no transform behind afterwards. */
 @media (prefers-reduced-motion: no-preference) {
-  html.js:not(.ui-ready):not([data-reduced-motion]) :is(.nav, .hero > *, .scroll-cue) {
-    opacity: 0;
-    animation: rb-failsafe-show 0.01s linear 2s forwards;
+  html:not([data-reduced-motion]) .hero > * {
+    animation: rb-rise 0.9s var(--ease-out) backwards;
   }
+  html:not([data-reduced-motion]) .hero > .hero__headline {
+    animation-name: rb-rise-lg;
+    animation-delay: 0.06s;
+  }
+  html:not([data-reduced-motion]) .hero > :nth-child(3) { animation-delay: 0.14s; }
+  html:not([data-reduced-motion]) .hero > :nth-child(4) { animation-delay: 0.2s; }
+  html:not([data-reduced-motion]) .hero > :nth-child(5) { animation-delay: 0.26s; }
+  html:not([data-reduced-motion]) .hero > :nth-child(n + 6) { animation-delay: 0.32s; }
+  /* The cue is decorative (never an LCP candidate), so it may fade. */
+  html:not([data-reduced-motion]) .scroll-cue { animation: rb-fade 0.8s var(--ease-out) 0.9s backwards; }
 }
-@keyframes rb-failsafe-show {
-  to { opacity: 1; }
+@keyframes rb-rise {
+  from { transform: translateY(12px); }
+}
+@keyframes rb-rise-lg {
+  from { transform: translateY(0.35em); }
+}
+@keyframes rb-fade {
+  from { opacity: 0; }
 }
 
 /* ---------- Split headline lines ----------

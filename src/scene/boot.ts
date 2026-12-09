@@ -1,6 +1,5 @@
 import { person } from '../content/site';
 import { destroySmoothScroll, initSmoothScroll } from '../motion/smooth';
-import { initChoreography } from '../sections/choreography';
 import { prefersReducedMotion } from '../ui/prefs';
 import { emitScene } from './events';
 import type { NameMask, ShapeData, ShapeName, ShapeRequest, ShapeResponse, ViewInfo } from './kinds';
@@ -12,8 +11,10 @@ import { TIERS, guessTier, hasWebGL2, type TierName } from './tier';
 import { computeView } from './view';
 
 /**
- * Scene boot (small, in the main chunk). Decides live vs fallback, owns Lenis + the scroll choreography,
- * and loads three.js with a dynamic import() only after the hero text has painted.
+ * Scene boot (small, in the main chunk). Decides live vs fallback and schedules the heavy parts so none of
+ * them compete with first paint / LCP:
+ * - Lenis + the scroll choreography (lazy chunk): idle after `load` (≤1s), or the first scroll intent.
+ * - three.js + the Stage (lazy chunk): after `load` and an idle callback (≤2s), then warmed up over frames.
  *
  * Fallback (no WebGL2 or reduced motion): no canvas, a static CSS gradient, no pins, no Lenis.
  * The footer "Reduce motion" toggle and the OS setting switch between the two at any time.
@@ -29,6 +30,9 @@ let loading = false;
 let webgl = hasWebGL2();
 let tier: TierName | null = null;
 let teardownChoreography: (() => void) | null = null;
+/** Bumped whenever the live path is left, so a choreography import still in flight knows to bail. */
+let liveToken = 0;
+let choreoPending = false;
 let nameAspect = 0.2;
 /** Dev-only `?capture=og|hero`: a still of the assembled name for og-image.png / hero.webp. */
 const CAPTURE_SIZES = { og: [1200, 630], hero: [1600, 900] } as const;
@@ -60,7 +64,7 @@ export function initScene(): void {
 }
 
 function goLive(): void {
-  initSmoothScroll();
+  scheduleScroll();
   if (!webgl) {
     setFallback();
     return;
@@ -68,7 +72,6 @@ function goLive(): void {
   tier ??= guessTier();
   html.dataset.sceneTier = tier;
   root.classList.remove('is-fallback');
-  teardownChoreography ??= initChoreography();
   if (stage) {
     stage.setActive(true);
     if (!stage.started) {
@@ -79,7 +82,7 @@ function goLive(): void {
     emitScene('assembled');
   } else if (!loading) {
     loading = true;
-    afterPaint()
+    afterLoad(2000)
       .then(loadStage)
       .catch(fail)
       .finally(() => (loading = false));
@@ -87,6 +90,7 @@ function goLive(): void {
 }
 
 function goStatic(): void {
+  liveToken++;
   destroySmoothScroll();
   teardownChoreography?.();
   teardownChoreography = null;
@@ -110,16 +114,60 @@ function fail(err: unknown): void {
   setFallback();
 }
 
-/** Resolves once the hero has painted and the main thread has a moment. */
-function afterPaint(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 400 });
-        else setTimeout(resolve, 60);
+/**
+ * Lenis + ScrollTriggers/pins (and their DOM measurement) start in idle time after `load`, or at the
+ * first sign the visitor wants to scroll, whichever comes first. Native scrolling works until then.
+ */
+function scheduleScroll(): void {
+  if (teardownChoreography || choreoPending) return;
+  choreoPending = true;
+  const token = liveToken;
+  const intents = ['wheel', 'touchstart', 'scroll', 'keydown', 'pointerdown'] as const;
+  let fired = false;
+  const go = () => {
+    if (fired) return;
+    fired = true;
+    intents.forEach((t) => window.removeEventListener(t, go));
+    if (token !== liveToken) {
+      choreoPending = false;
+      return;
+    }
+    Promise.all([import('../sections/choreography'), initSmoothScroll()])
+      .then(([{ initChoreography }]) => {
+        // Without WebGL the page keeps Lenis but has no pins or scene choreography (static fallback).
+        if (token !== liveToken || teardownChoreography || !webgl) return;
+        teardownChoreography = initChoreography();
+      })
+      .catch((err) => {
+        if (import.meta.env.DEV) console.warn('[scene] scroll choreography failed', err);
+      })
+      .finally(() => (choreoPending = false));
+  };
+  intents.forEach((t) => window.addEventListener(t, go, { passive: true, once: true }));
+  afterLoad(1000).then(go);
+}
+
+const loaded = new Promise<void>((resolve) => {
+  if (document.readyState === 'complete') resolve();
+  else window.addEventListener('load', () => resolve(), { once: true });
+});
+
+/** Resolves after the window `load` event and then an idle callback (or `timeout` ms, whichever first). */
+function afterLoad(timeout: number): Promise<void> {
+  return loaded.then(
+    () =>
+      new Promise<void>((resolve) => {
+        if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout });
+        else setTimeout(resolve, 200);
       }),
-    );
-  });
+  );
+}
+
+/** Gives the main thread back between heavy steps (one task each). */
+export function yieldTask(): Promise<void> {
+  const sched = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (sched?.yield) return sched.yield();
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 async function loadStage(): Promise<void> {
@@ -131,8 +179,9 @@ async function loadStage(): Promise<void> {
   sceneState.layout ??= measureLayout();
 
   const [{ Stage }, shapes] = await Promise.all([import('./Stage'), shapesFor(count, view)]);
+  // Module evaluation of three, the Stage constructor and each warm-up step run as separate tasks.
+  await yieldTask();
 
-  // Visitor may have switched to reduced motion while we were loading.
   stage = new Stage(root, canvas, {
     tier: t,
     count,
@@ -150,6 +199,7 @@ async function loadStage(): Promise<void> {
       if (html.dataset.sceneTier !== 'fallback') html.dataset.sceneTier = next;
     },
   });
+  await stage.warmUp(yieldTask);
   root.classList.add('is-ready');
   if (import.meta.env.DEV) {
     const s = stage;
@@ -159,6 +209,7 @@ async function loadStage(): Promise<void> {
       return;
     }
   }
+  // Visitor may have switched to reduced motion while we were loading.
   if (prefersReducedMotion() || html.dataset.sceneTier === 'fallback') {
     stage.setActive(false);
     return;

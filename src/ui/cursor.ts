@@ -6,14 +6,19 @@
  * custom cursor steps aside. It hides while the keyboard is in use and on touch input, and the
  * native cursor comes back whenever it is hidden. Focus rings are never touched.
  */
-import { gsap, onMotionEnvChange, pointerFxAllowed } from './motionEnv';
+import { gsap, onMotionEnvChange, pointerFxAllowed, whenIdle } from './motionEnv';
 
 const html = document.documentElement;
 const LINK = 'a[href], button, [role="button"], label[for], select, summary';
 const VIEW = '.project, .q-tile.is-linked';
 const TEXT = 'input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea, [contenteditable="true"]';
 
+/** Deferred to idle time after load: none of this is needed for first paint. */
 export function initCursor(): void {
+  whenIdle(setupCursor);
+}
+
+function setupCursor(): void {
   const root = document.querySelector<HTMLElement>('[data-cursor]');
   const dot = root?.querySelector<HTMLElement>('.cursor__dot');
   const ring = root?.querySelector<HTMLElement>('.cursor__ring');

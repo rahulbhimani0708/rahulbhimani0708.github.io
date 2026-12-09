@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
 
 /**
  * Lenis smooth scroll, driven by gsap's ticker and feeding ScrollTrigger, so DOM motion, scroll scenes
@@ -10,6 +10,9 @@ import Lenis from 'lenis';
 let lenis: Lenis | null = null;
 let raf: ((time: number) => void) | null = null;
 let cleanup: (() => void)[] = [];
+/** Bumped by destroySmoothScroll so an init still waiting for the lenis chunk does nothing. */
+let gen = 0;
+let starting: Promise<Lenis | null> | null = null;
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -30,16 +33,30 @@ const navOffset = (): number => {
   return -(parseFloat(v) || 64);
 };
 
-export function initSmoothScroll(): Lenis | null {
-  if (lenis) return lenis;
-  lenis = new Lenis({
+/** Starts Lenis (its code is a lazy chunk, loaded on first use). Resolves to null if destroyed meanwhile. */
+export function initSmoothScroll(): Promise<Lenis | null> {
+  if (lenis) return Promise.resolve(lenis);
+  if (starting) return starting;
+  const g = gen;
+  const p: Promise<Lenis | null> = import('lenis')
+    .then(({ default: LenisCtor }) => (g === gen && !lenis ? start(LenisCtor) : lenis))
+    .finally(() => {
+      if (starting === p) starting = null;
+    });
+  starting = p;
+  return p;
+}
+
+function start(LenisCtor: typeof Lenis): Lenis {
+  const l = new LenisCtor({
     autoRaf: false,
     lerp: 0.1,
     smoothWheel: true,
     // Never hijack wheel/touch inside the project overlay or anything marked data-lenis-prevent.
     prevent: (node: HTMLElement) => node.classList?.contains('overlay'),
   });
-  lenis.on('scroll', ScrollTrigger.update);
+  lenis = l;
+  l.on('scroll', ScrollTrigger.update);
   raf = (time: number) => lenis?.raf(time * 1000);
   gsap.ticker.add(raf);
   gsap.ticker.lagSmoothing(0);
@@ -73,10 +90,12 @@ export function initSmoothScroll(): Lenis | null {
   window.addEventListener('rb:overlay', onOverlay);
 
   cleanup = [() => document.removeEventListener('click', onClick), () => window.removeEventListener('rb:overlay', onOverlay)];
-  return lenis;
+  return l;
 }
 
 export function destroySmoothScroll(): void {
+  gen++;
+  starting = null;
   cleanup.forEach((fn) => fn());
   cleanup = [];
   if (raf) gsap.ticker.remove(raf);

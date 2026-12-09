@@ -69,6 +69,7 @@ export class Stage {
   private probed = false;
   private introTween: gsap.core.Tween | null = null;
   private resizeQueued = false;
+  private disposed = false;
   private io: IntersectionObserver;
   private readonly cleanups: (() => void)[] = [];
 
@@ -90,6 +91,9 @@ export class Stage {
       preserveDrawingBuffer: Boolean(opts.capture),
     });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
+    // Production: no synchronous getProgramParameter/getShaderInfoLog after each link, which would block
+    // the main thread until the GPU process finishes compiling (hundreds of ms on software GL).
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     const bg = cssColor('--bg', '#05060a');
     this.renderer.setClearColor(new Color().setRGB(bg.x, bg.y, bg.z, LinearSRGBColorSpace), 1);
 
@@ -107,7 +111,6 @@ export class Stage {
 
     this.applyTier(this.tier, false);
     this.resize(true);
-    this.warmUp();
 
     // --- listeners ---
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, opt?: AddEventListenerOptions) => {
@@ -249,6 +252,7 @@ export class Stage {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.running = false;
     gsap.ticker.remove(this.tick);
     this.killIntro();
@@ -261,12 +265,20 @@ export class Stage {
 
   // ---------------------------------------------------------------------------
 
-  /** Upload every shape's buffers and compile the program now, so no morph pays for it mid-scroll. */
-  private warmUp(): void {
+  /**
+   * Compile the program once, then upload one shape's buffers per task, so no morph pays for it mid-scroll
+   * and no single boot task gets long. Call once, before start().
+   */
+  async warmUp(yieldTask: () => Promise<void>): Promise<void> {
     const p = this.particles;
     const alpha = p.uniforms.uAlpha.value;
     p.uniforms.uAlpha.value = 0;
+    p.setPair('field', 'field');
+    // KHR_parallel_shader_compile when available: the link happens off the main thread.
+    await this.renderer.compileAsync(this.scene, this.camera);
     for (const name of SHAPE_NAMES) {
+      await yieldTask();
+      if (this.disposed) return;
       p.setPair(name, name);
       this.renderer.render(this.scene, this.camera);
     }

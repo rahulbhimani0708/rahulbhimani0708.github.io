@@ -260,14 +260,20 @@ export function initChoreography(): () => void {
   ScrollTrigger.addEventListener('refresh', onRefresh);
   offs.push(() => ScrollTrigger.removeEventListener('refresh', onRefresh));
 
+  // Boot runs this after `load` (fonts, images and scroll restoration done), so one refresh suffices.
+  // Only if it ever runs earlier does a single follow-up refresh wait for load + fonts.
   ScrollTrigger.sort();
   ScrollTrigger.refresh();
   lastH = document.documentElement.scrollHeight;
-  // Browsers restore the scroll position / jump to #hash after our first refresh.
-  const onLoad = () => requestAnimationFrame(() => ScrollTrigger.refresh());
-  if (document.readyState === 'complete') onLoad();
-  else window.addEventListener('load', onLoad, { once: true });
-  document.fonts?.ready.then(() => ScrollTrigger.refresh()).catch(() => {});
+  if (document.readyState !== 'complete' || document.fonts?.status === 'loading') {
+    const settle = Promise.all([
+      new Promise((r) => (document.readyState === 'complete' ? r(0) : window.addEventListener('load', r, { once: true }))),
+      document.fonts?.ready.catch(() => {}),
+    ]);
+    let live = true;
+    offs.push(() => (live = false));
+    settle.then(() => requestAnimationFrame(() => live && ScrollTrigger.refresh()));
+  }
 
   return () => {
     offs.forEach((fn) => fn());

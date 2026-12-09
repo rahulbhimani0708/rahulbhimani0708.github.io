@@ -1,9 +1,14 @@
 /** Magnetic primary buttons: drift up to 6px toward the pointer, spring back on leave. Fine pointers, full motion only. */
-import { gsap, onMotionEnvChange, pointerFxAllowed } from './motionEnv';
+import { gsap, onMotionEnvChange, pointerFxAllowed, whenIdle } from './motionEnv';
 
 const MAX = 6;
 
+/** Deferred to idle time after load: none of this is needed for first paint. */
 export function initMagnetic(): void {
+  whenIdle(setupMagnetic);
+}
+
+function setupMagnetic(): void {
   const buttons = Array.from(document.querySelectorAll<HTMLElement>('.btn--primary'));
   if (!buttons.length) return;
 

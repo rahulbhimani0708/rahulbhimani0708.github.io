@@ -42,7 +42,7 @@ export const meta = {
   siteName: 'Rahul Bhimani',
   // British spelling is used throughout the copy.
   locale: 'en_GB',
-  // TODO(rahul): public/og-image.png (1200×630) does not exist yet — the particle name render plus the title.
+  // public/og-image.png: particle name render + roles, captured from the dev scene (?capture=og). Re-capture if the name/roles change.
   ogImage: {
     path: 'og-image.png',
     width: 1200,

@@ -1,20 +1,19 @@
 /**
- * Entrance motion (DOM only):
- * - page load: nav + hero text reveal right away (never waits for WebGL, so LCP is not held back)
- * - headlines (.hero__headline, .section__title) reveal line by line from masked wrappers
+ * Below-the-fold entrance motion (DOM only):
+ * - section titles (.section__title) reveal line by line from masked wrappers
  * - eyebrows and tags fade in with a 12px rise
  * - stat numbers (.stat__num) count up once
  *
- * No-JS: nothing here runs and every element keeps its natural, visible state.
- * The hero is held at opacity 0 by motion.css only while `html.js:not(.ui-ready)` and only with
- * full motion; a CSS failsafe shows it after 2s if this script never runs. Reduced motion: no
- * hidden states at all; switching reduced motion on mid-visit reveals everything immediately.
+ * The hero is NOT handled here: its entrance is transform-only CSS (motion.css) that starts at
+ * parse time, so LCP never waits for JavaScript.
+ *
+ * Setup runs after `load`, when the main thread is idle. Hidden start states are applied only to
+ * elements that are still below the viewport at that moment, right before their trigger is made,
+ * so nothing already on screen is ever hidden and nothing can get stuck invisible.
+ * No-JS: nothing runs. Reduced motion: nothing runs; switching it on mid-visit reveals everything.
  */
-import { EASE, gsap, ScrollTrigger, SplitText } from './motionEnv';
+import { EASE, gsap, ScrollTrigger, SplitText, whenIdle } from './motionEnv';
 import { prefersReducedMotion } from './prefs';
-
-const html = document.documentElement;
-const READY = 'ui-ready';
 
 const splits = new Map<SplitText, gsap.core.Tween | null>();
 const tweens: gsap.core.Animation[] = [];
@@ -26,20 +25,26 @@ let active = false;
 const LINE = { duration: 0.9, stagger: 0.08, ease: EASE } as const;
 const RISE = { duration: 0.7, stagger: 0.04, ease: EASE } as const;
 
-/** Splits a heading into masked lines that slide up 100%. Re-splits on resize and font load. */
-function splitHeadline(el: HTMLElement, opts: { delay?: number; onScroll?: boolean }): void {
+/** Keeps only elements whose top is below the viewport (reads only; no writes in between). */
+function belowFold<T extends Element>(els: T[]): T[] {
+  const vh = window.innerHeight;
+  const tops = els.map((el) => el.getBoundingClientRect().top);
+  return els.filter((_, i) => tops[i] > vh);
+}
+
+/** Splits a heading into masked lines that slide up 100% on enter. Re-splits on resize and font load. */
+function splitHeadline(el: HTMLElement): void {
   SplitText.create(el, {
     type: 'lines',
     mask: 'lines',
     linesClass: 'split-line',
     autoSplit: true,
-    aria: 'auto',
+    aria: 'auto', // full text as aria-label on the heading, lines aria-hidden
     onSplit(self: SplitText) {
       const tween = gsap.from(self.lines, {
         yPercent: 100,
         ...LINE,
-        delay: opts.delay ?? 0,
-        ...(opts.onScroll ? { scrollTrigger: { trigger: el, start: 'clamp(top 88%)', once: true } } : {}),
+        scrollTrigger: { trigger: el, start: 'clamp(top 88%)', once: true },
       });
       splits.set(self, tween); // onSplit runs again on every re-split
       return tween;
@@ -47,49 +52,7 @@ function splitHeadline(el: HTMLElement, opts: { delay?: number; onScroll?: boole
   });
 }
 
-function heroSequence(): void {
-  const nav = document.querySelector<HTMLElement>('.nav');
-  const hero = document.querySelector<HTMLElement>('.hero');
-  const cue = document.querySelector<HTMLElement>('.scroll-cue');
-
-  const tl = gsap.timeline({ defaults: { ease: EASE }, delay: 0.05 });
-  tweens.push(tl);
-
-  // Opacity only on the nav: a transform there would trap the fixed mobile menu.
-  if (nav) {
-    touched.push(nav);
-    tl.from(nav, { opacity: 0, duration: 0.8, clearProps: 'opacity' }, 0);
-  }
-
-  if (hero) {
-    let k = 0;
-    for (const child of Array.from(hero.children) as HTMLElement[]) {
-      if (child.classList.contains('hero__headline')) {
-        splitHeadline(child, { delay: 0.17 });
-        continue;
-      }
-      touched.push(child);
-      const at = child.classList.contains('hero__eyebrow') ? 0 : 0.4 + 0.08 * k++;
-      tl.from(child, { opacity: 0, y: 12, duration: 0.9, clearProps: 'opacity,transform' }, at);
-    }
-  }
-
-  if (cue) {
-    touched.push(cue);
-    tl.from(cue, { opacity: 0, duration: 0.8, clearProps: 'opacity' }, 1);
-  }
-}
-
-function headlines(): void {
-  document.querySelectorAll<HTMLElement>('.section__title').forEach((el) => {
-    if (!el.closest('.overlay')) splitHeadline(el, { onScroll: true });
-  });
-}
-
-function eyebrowsAndTags(): void {
-  const els = gsap.utils
-    .toArray<HTMLElement>('.eyebrow, .tag')
-    .filter((el) => !el.closest('.hero, .overlay'));
+function eyebrowsAndTags(els: HTMLElement[]): void {
   if (!els.length) return;
   touched.push(...els);
   gsap.set(els, { opacity: 0, y: 12 });
@@ -105,8 +68,8 @@ function eyebrowsAndTags(): void {
 }
 
 /** Counts "15+", "1,000", "$2.5M"-style values up from zero; screen readers get the final text only. */
-function countUps(): void {
-  document.querySelectorAll<HTMLElement>('.stat__num').forEach((el) => {
+function countUps(nums: HTMLElement[]): void {
+  nums.forEach((el) => {
     const raw = (el.textContent ?? '').trim();
     const m = raw.match(/^(\D*?)(\d[\d,]*(?:\.\d+)?)(.*)$/);
     if (!m) return;
@@ -164,25 +127,29 @@ function revealAll(): void {
   restores.length = 0;
 }
 
-export function initReveal(): void {
-  if (prefersReducedMotion()) {
-    html.classList.add(READY);
-    return;
-  }
-
+function setup(): void {
+  if (prefersReducedMotion()) return;
   active = true;
   try {
-    heroSequence();
-    headlines();
-    eyebrowsAndTags();
-    countUps();
+    // All layout reads first (one forced layout), then the writes.
+    const notIn = (el: Element) => !el.closest('.overlay');
+    const titles = belowFold(Array.from(document.querySelectorAll<HTMLElement>('.section__title')).filter(notIn));
+    const small = belowFold(
+      Array.from(document.querySelectorAll<HTMLElement>('.eyebrow, .tag')).filter((el) => notIn(el) && !el.closest('.hero')),
+    );
+    const nums = belowFold(Array.from(document.querySelectorAll<HTMLElement>('.stat__num')));
+
+    eyebrowsAndTags(small);
+    countUps(nums);
+    titles.forEach(splitHeadline); // SplitText measures lines itself; keep it last
   } catch (err) {
     revealAll();
     console.error('[reveal]', err);
-  } finally {
-    // Hidden start states are set; hand the hero over from the CSS gate to GSAP.
-    html.classList.add(READY);
   }
+}
+
+export function initReveal(): void {
+  whenIdle(setup);
 
   const onReduce = () => {
     if (prefersReducedMotion()) revealAll();
