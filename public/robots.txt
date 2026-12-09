@@ -1,0 +1,5 @@
+# TODO(rahul): Open item 8 — update the Sitemap URL if a custom domain is used (source of truth: meta.url in src/content/site.ts).
+User-agent: *
+Allow: /
+
+Sitemap: https://rahulbhimani0708.github.io/sitemap.xml

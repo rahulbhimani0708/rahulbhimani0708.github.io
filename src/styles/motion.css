@@ -1,0 +1,143 @@
+/* UI motion (phase 5): hero load gate, line masks, scroll cue, custom cursor.
+   Everything here is opt-in from JS or gated on `.js` + full motion, so no-JS and reduced-motion
+   visitors always see the content in its natural state. */
+
+/* ---------- Hero load gate ----------
+   Holds nav + hero text invisible only until reveal.ts has set its start states (html.ui-ready).
+   If the script never runs, the failsafe animation shows everything after 2s. */
+@media (prefers-reduced-motion: no-preference) {
+  html.js:not(.ui-ready):not([data-reduced-motion]) :is(.nav, .hero > *, .scroll-cue) {
+    opacity: 0;
+    animation: rb-failsafe-show 0.01s linear 2s forwards;
+  }
+}
+@keyframes rb-failsafe-show {
+  to { opacity: 1; }
+}
+
+/* ---------- Split headline lines ----------
+   The mask clips each line; a little padding (cancelled by negative margin) keeps descenders and
+   accents from being cut at tight line-heights without changing layout. */
+.split-line-mask {
+  padding-block: 0.08em 0.14em;
+  margin-block: -0.08em -0.14em;
+}
+
+/* ---------- Hero scroll cue ---------- */
+.scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: var(--s-16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-8);
+  margin: 0;
+  translate: -50% 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-out);
+}
+.scroll-cue__line {
+  display: block;
+  width: 1px;
+  height: 28px;
+  background: linear-gradient(to bottom, var(--text-dim), transparent);
+  transform-origin: 50% 0;
+}
+html.has-scrolled .scroll-cue { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  html.js:not([data-reduced-motion]):not(.has-scrolled) .scroll-cue__line {
+    animation: rb-cue 2.4s var(--ease-in-out) 1.6s infinite;
+  }
+}
+@keyframes rb-cue {
+  0%, 100% { transform: scaleY(1); opacity: 0.9; }
+  50% { transform: scaleY(0.45); opacity: 0.35; }
+}
+@media (max-width: 767px), (max-height: 699px) {
+  .scroll-cue { display: none; }
+}
+
+/* ---------- Custom cursor (fine pointer + full motion; enabled by cursor.ts) ---------- */
+.cursor { display: none; }
+html.has-cursor .cursor {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70; /* above nav (50) and progress (60), below the project overlay (80) */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease-out);
+}
+html.has-cursor .cursor.is-visible { opacity: 1; }
+html.has-cursor .cursor.is-hidden,
+html.has-overlay .cursor { opacity: 0; }
+
+.cursor__dot,
+.cursor__ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.cursor__dot {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: opacity 0.2s var(--ease-out);
+}
+.cursor__ring {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+}
+.cursor__ring-shape {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 45%, transparent);
+  border-radius: 50%;
+  transition:
+    transform 0.45s var(--ease-out),
+    background-color 0.3s var(--ease-out),
+    border-color 0.3s var(--ease-out);
+}
+.cursor__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bg);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.25s var(--ease-out), transform 0.45s var(--ease-out);
+}
+.cursor.is-link .cursor__ring-shape {
+  transform: scale(1.6);
+  border-color: color-mix(in srgb, var(--signal) 70%, transparent);
+}
+.cursor.is-view .cursor__ring-shape {
+  transform: scale(2.2);
+  background: var(--signal);
+  border-color: transparent;
+}
+.cursor.is-view .cursor__label { opacity: 1; transform: none; }
+.cursor.is-view .cursor__dot { opacity: 0; }
+.cursor.is-down .cursor__ring-shape { transform: scale(0.85); }
+.cursor.is-view.is-down .cursor__ring-shape { transform: scale(2); }
+
+/* Over a "View" target the ring replaces the native pointer so the label stays readable.
+   Real links inside the card (e.g. "Kaggle profile ↗") keep the native hand. */
+html.has-cursor :is(.project, .q-tile.is-linked),
+html.has-cursor :is(.project, .q-tile.is-linked) .stretched { cursor: none; }

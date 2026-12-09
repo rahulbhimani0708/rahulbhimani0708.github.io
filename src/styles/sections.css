@@ -147,7 +147,7 @@
 .filter {
   font-family: var(--font-mono);
   font-size: var(--fs-mono-xs);
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -174,6 +174,9 @@
 .project__links a,
 .detail__links a { position: relative; z-index: 1; }
 .link-arrow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: var(--fs-small);
   color: var(--text);
   text-decoration: underline;
@@ -229,7 +232,7 @@
   color: var(--text-dim);
 }
 .direct { display: grid; gap: var(--s-8); }
-.direct li { display: flex; gap: var(--s-16); align-items: baseline; }
+.direct li { display: flex; gap: var(--s-16); align-items: center; min-height: 44px; }
 .direct__label {
   min-width: 80px;
   font-family: var(--font-mono);
@@ -299,6 +302,9 @@ select.field__input option { background: #0d1017; }
 .overlay__panel { min-height: 100%; padding-block: var(--s-96); }
 .overlay__panel > .container { max-width: calc(880px + var(--side-pad) * 2); display: grid; gap: var(--s-24); }
 .overlay__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   justify-self: start;
   margin-bottom: var(--s-24);
   padding: var(--s-8) 0;

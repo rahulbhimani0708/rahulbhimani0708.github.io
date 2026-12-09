@@ -1,4 +1,4 @@
-import { sections, type SectionId } from '../../content/site';
+import { a11y, sections, type SectionId } from '../../content/site';
 import { esc } from '../html';
 
 const byId = (id: SectionId) => {
@@ -27,3 +27,10 @@ const isExternal = (href: string) => /^https?:\/\//.test(href);
 /** Attributes for a link: external links open in a new tab safely. */
 export const linkAttrs = (href: string): string =>
   `href="${esc(href)}"${isExternal(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}`;
+
+/** Visually hidden "(opens in a new tab)" for links that linkAttrs sends to a new tab. Place it inside the <a>. */
+export const newTabHint = (href: string): string =>
+  isExternal(href) ? `<span class="visually-hidden"> ${esc(a11y.newTab)}</span>` : '';
+
+/** Decorative glyph (arrows etc.) hidden from screen readers. */
+export const glyph = (g: string): string => `<span aria-hidden="true">${esc(g)}</span>`;

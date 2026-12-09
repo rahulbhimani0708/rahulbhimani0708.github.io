@@ -1,12 +1,12 @@
 import { contact } from '../../content/site';
 import { esc } from '../html';
-import { linkAttrs, openSection, sectionEyebrow } from './shared';
+import { linkAttrs, newTabHint, openSection, sectionEyebrow } from './shared';
 
 export function renderContact(formEndpoint: string): string {
   const f = contact.form;
   const direct = contact.direct
     .map(
-      (d) => `<li><span class="direct__label">${esc(d.label)}</span><a class="direct__link" ${linkAttrs(d.href)}>${esc(d.text)}</a></li>`,
+      (d) => `<li><span class="direct__label">${esc(d.label)}</span><a class="direct__link" ${linkAttrs(d.href)}>${esc(d.text)}${newTabHint(d.href)}</a></li>`,
     )
     .join('');
   const options = f.types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
@@ -55,9 +55,9 @@ ${openSection('contact')}
         <textarea class="field__input" name="message" rows="6" required maxlength="5000"></textarea>
       </label>
       <div class="form__foot">
-        <button class="btn btn--primary" type="submit"${ready ? '' : ' disabled'}
+        <button class="btn btn--primary" type="submit"${ready ? '' : ' disabled aria-describedby="form-status"'}
           data-label="${esc(f.submit)}" data-label-busy="${esc(f.sending)}">${esc(f.submit)}</button>
-        <p class="form__status" role="status" aria-live="polite" data-form-status
+        <p class="form__status" id="form-status" role="status" aria-live="polite" data-form-status
           data-success="${esc(f.success)}" data-error="${esc(f.error)}">${ready ? '' : esc(f.notConfigured)}</p>
       </div>
     </form>

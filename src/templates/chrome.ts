@@ -1,4 +1,4 @@
-import { footer, nav, person } from '../content/site';
+import { footer, nav, person, ui } from '../content/site';
 import { esc } from './html';
 
 export function renderNav(): string {
@@ -8,6 +8,10 @@ export function renderNav(): string {
 
   return `
 <div class="progress" aria-hidden="true"><div class="progress__bar"></div></div>
+<div class="cursor" aria-hidden="true" data-cursor>
+  <div class="cursor__ring"><div class="cursor__ring-shape"></div><span class="cursor__label">${esc(ui.cursorView)}</span></div>
+  <div class="cursor__dot"></div>
+</div>
 <header class="nav" data-nav-root>
   <div class="nav__inner">
     <a class="nav__logo" href="#top" aria-label="${esc(nav.logoLabel)}">${esc(person.initials)}</a>

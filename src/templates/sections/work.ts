@@ -1,6 +1,6 @@
 import { filters, projects, workCopy, type Project } from '../../content/projects';
 import { esc } from '../html';
-import { linkAttrs, openSection, sectionEyebrow, tags } from './shared';
+import { glyph, linkAttrs, newTabHint, openSection, sectionEyebrow, tags } from './shared';
 
 const catKey = (c: string) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -8,7 +8,7 @@ const projectLinks = (p: Project, cls: string) =>
   p.links.length
     ? `<ul class="${cls}">${p.links
         .slice(0, 2)
-        .map((l) => `<li><a class="link-arrow" ${linkAttrs(l.href)}>${esc(l.label)} ↗</a></li>`)
+        .map((l) => `<li><a class="link-arrow" ${linkAttrs(l.href)}>${esc(l.label)} ${glyph('↗')}${newTabHint(l.href)}</a></li>`)
         .join('')}</ul>`
     : '';
 
@@ -74,7 +74,7 @@ export function renderOverlays(): string {
 <div class="overlay" id="work/${esc(p.slug)}" data-overlay="${esc(p.slug)}" role="dialog" aria-modal="true" aria-labelledby="ov-${esc(p.slug)}" hidden>
   <div class="overlay__panel">
     <div class="container">
-      <a class="overlay__back" href="#work" data-overlay-close>← ${esc(o.back)}</a>
+      <a class="overlay__back" href="#work" data-overlay-close>${glyph('←')} ${esc(o.back)}</a>
       <p class="eyebrow">${esc(p.category)}</p>
       <h2 class="overlay__title" id="ov-${esc(p.slug)}" tabindex="-1">${esc(p.title)}</h2>
       <dl class="detail">${rows.join('')}</dl>

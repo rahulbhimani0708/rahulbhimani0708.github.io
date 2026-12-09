@@ -22,5 +22,6 @@ ${openSection('top')}
     <p class="status-chip"><span class="status-chip__dot" aria-hidden="true"></span>${esc(hero.status)}</p>
     ${stats}
   </div>
+  <p class="scroll-cue" aria-hidden="true"><span class="scroll-cue__label">${esc(hero.scrollCue)}</span><span class="scroll-cue__line"></span></p>
 </section>`;
 }

@@ -26,7 +26,25 @@ initOverlay();
 initForm();
 
 // --- SCENE + SCROLL (phases 3–4, scene agent) ---
+// Lenis + ScrollTrigger choreography start now; three.js loads by dynamic import() after the hero paints.
+import './styles/scene.css';
+import { initScene } from './scene/boot';
+initScene();
 
 // --- UI MOTION (phase 5, ui agent) ---
+import './styles/motion.css';
+import { initActiveNav } from './ui/activeNav';
+import { initCursor } from './ui/cursor';
+import { initMagnetic } from './ui/magnetic';
+import { initProgress } from './ui/progress';
+import { initReveal } from './ui/reveal';
+import { initTilt } from './ui/tilt';
+
+initReveal(); // first: hands the hero from the CSS load gate to GSAP as early as possible
+initProgress();
+initActiveNav();
+initCursor();
+initMagnetic();
+initTilt();
 
 // --- HARDENING (phase 6, hardening agent) ---

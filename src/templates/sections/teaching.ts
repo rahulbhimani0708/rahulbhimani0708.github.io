@@ -7,7 +7,7 @@ export function renderTeaching(): string {
     .map(
       (p, i) => `
       <li class="card programme" data-node="${i}">
-        <p class="card__index">${String(i + 1).padStart(2, '0')}</p>
+        <p class="card__index" aria-hidden="true">${String(i + 1).padStart(2, '0')}</p>
         <h3 class="card__title">${esc(p.title)}</h3>
         ${tags(p.facts)}
         ${'via' in p && p.via ? `<p class="programme__via">${esc(teaching.viaPrefix)} ${esc(p.via)}</p>` : ''}

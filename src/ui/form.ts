@@ -13,6 +13,36 @@ export function initForm(): void {
     if (trigger && typeSelect) typeSelect.value = trigger.dataset.contactType ?? '';
   });
 
+  // Validation state: aria-invalid only after the visitor has interacted with a field
+  // (left it, or tried to submit), so an untouched form never opens covered in errors.
+  type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const fields = Array.from(form.querySelectorAll<Field>('.field__input'));
+  const touched = new WeakSet<Field>();
+  const markValidity = (el: Field): void => {
+    if (!touched.has(el)) return;
+    if (el.validity.valid) el.removeAttribute('aria-invalid');
+    else el.setAttribute('aria-invalid', 'true');
+  };
+  for (const el of fields) {
+    el.addEventListener('blur', () => {
+      touched.add(el);
+      markValidity(el);
+    });
+    el.addEventListener('input', () => markValidity(el));
+    el.addEventListener('change', () => markValidity(el));
+    // Fired by the browser for each invalid field when submission is attempted.
+    el.addEventListener('invalid', () => {
+      touched.add(el);
+      el.setAttribute('aria-invalid', 'true');
+    });
+  }
+  form.addEventListener('reset', () => {
+    for (const el of fields) {
+      touched.delete(el);
+      el.removeAttribute('aria-invalid');
+    }
+  });
+
   const setStatus = (text: string, kind: 'success' | 'error' | '') => {
     if (!status) return;
     status.textContent = text;

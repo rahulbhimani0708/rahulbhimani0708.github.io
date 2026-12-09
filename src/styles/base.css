@@ -114,6 +114,15 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 }
 .skip-link:focus { transform: none; }
 
+/* Skip-link target: focusable (tabindex="-1") so the next Tab starts inside main, but no ring around the whole page. */
+main:focus { outline: none; }
+
+/* Form fields marked invalid after interaction (src/ui/form.ts). A thicker border, not only a colour change. */
+.field__input[aria-invalid='true'] {
+  border-color: var(--heat);
+  box-shadow: inset 0 0 0 1px var(--heat);
+}
+
 /* Reduce-motion toggle (footer) and OS preference both kill CSS motion. */
 html[data-reduced-motion] *,
 html[data-reduced-motion] *::before,

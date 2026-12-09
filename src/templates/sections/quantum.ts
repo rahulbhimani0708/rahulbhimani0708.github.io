@@ -1,17 +1,17 @@
 import { quantum } from '../../content/site';
 import { esc } from '../html';
-import { linkAttrs, openSection, sectionEyebrow } from './shared';
+import { linkAttrs, newTabHint, openSection, sectionEyebrow } from './shared';
 
 export function renderQuantum(): string {
   const tiles = quantum.tiles
     .map((t, i) => {
       const link = 'link' in t && t.link;
       const title = link
-        ? `<a class="stretched" ${linkAttrs(link.href)} data-project-link>${esc(t.title)}</a>`
+        ? `<a class="stretched" ${linkAttrs(link.href)} data-project-link>${esc(t.title)}${newTabHint(link.href)}</a>`
         : esc(t.title);
       return `
       <li class="card q-tile${link ? ' is-linked' : ''}" data-wire="${i}">
-        <p class="card__index">q${i}</p>
+        <p class="card__index" aria-hidden="true">q${i}</p>
         <h3 class="card__title">${title}</h3>
         <p class="card__body">${esc(t.body)}</p>
         ${link ? `<p class="card__more" aria-hidden="true">${esc(link.label)} →</p>` : ''}

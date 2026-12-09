@@ -26,15 +26,35 @@ export const person = {
     kaggle: 'https://kaggle.com/rahulbhimani',
     aillegent: 'https://aillegent.com',
   },
+  /** Roles for JSON-LD `jobTitle` — the three roles from the hero eyebrow. */
+  jobTitles: ['Head of AI, Aillegent', 'Quantum AI Engineer', 'AI Instructor'],
+  worksFor: { name: 'Aillegent', url: 'https://aillegent.com' },
 } as const;
 
 export const meta = {
   title: 'Rahul Bhimani — Head of AI at Aillegent · Quantum AI Engineer · AI Instructor',
-  // Drawn from the hero sub-line (~150 characters).
+  // The hero sub-line prefixed with the name (~145 characters).
   description:
-    'Agentic AI, LLM engineering and quantum computing, shipped as real products at Aillegent and taught to the next wave of builders.',
+    'Rahul Bhimani: agentic AI, LLM engineering and quantum computing, shipped as real products at Aillegent and taught to the next wave of builders.',
   // TODO(rahul): Open item 8 — custom domain, or keep rahulbhimani0708.github.io?
+  // If the domain changes, also update public/robots.txt, public/sitemap.xml and the redirect stubs.
   url: 'https://rahulbhimani0708.github.io/',
+  siteName: 'Rahul Bhimani',
+  // British spelling is used throughout the copy.
+  locale: 'en_GB',
+  // TODO(rahul): public/og-image.png (1200×630) does not exist yet — the particle name render plus the title.
+  ogImage: {
+    path: 'og-image.png',
+    width: 1200,
+    height: 630,
+    alt: 'Rahul Bhimani — Head of AI at Aillegent, Quantum AI Engineer, AI Instructor — written in particles.',
+  },
+} as const;
+
+/** Accessibility strings used by templates. */
+export const a11y = {
+  /** Appended (visually hidden) to links that open in a new tab. */
+  newTab: '(opens in a new tab)',
 } as const;
 
 export const sections: SectionMeta[] = [
@@ -62,12 +82,18 @@ export const nav = {
   skipLink: 'Skip to content',
 } as const;
 
+/** Small interface labels used by UI motion (custom cursor). */
+export const ui = {
+  /** Shown inside the cursor ring over project cards and linked quantum tiles. */
+  cursorView: 'View',
+} as const;
+
 export const footer = {
   /** Rendered as "© <year> Rahul Bhimani · Built with three.js"; the year is set by script. */
   owner: 'Rahul Bhimani',
   builtWith: 'Built with three.js',
   reduceMotion: 'Reduce motion',
-  reduceMotionOn: 'Motion reduced',
+  reduceMotionOn: 'Reduce motion', // same label; state is conveyed by aria-pressed
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -82,6 +108,8 @@ export const hero = {
   primary: { label: 'See the work', href: '#work' },
   secondary: { label: 'Start a project', href: '#contact' },
   status: 'Open to AI engineering and training engagements',
+  /** Small label under the pulsing scroll cue at the bottom of the hero (decorative). */
+  scrollCue: 'Scroll',
   // TODO(rahul): Open item 7 — add a portrait here or in Contact, or keep the site fully abstract?
   // TODO(rahul): Open item 3 — stat chips (years in AI, projects shipped, IBM jobs run) only once confirmed.
   stats: [] as Array<{ value: string; label: string }>,

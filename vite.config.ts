@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
     plugins: [staticPage(formEndpoint)],
     build: {
       target: 'es2022',
+      // three.js lives in its own lazily loaded chunk (~137 KB gzip); total JS budget is tracked by hand (≤ 220 KB gzip).
+      chunkSizeWarningLimit: 600,
       rollupOptions: {
         input: {
           main: resolve(__dirname, 'index.html'),

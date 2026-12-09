@@ -5,7 +5,24 @@ export function initNav(): void {
   const menu = root?.querySelector<HTMLElement>('.nav__menu');
   if (!root || !toggle || !menu) return;
 
+  // While the full-screen menu is open, everything outside the header is inert, so
+  // Tab cannot escape into the page hidden behind it. Only elements we made inert are restored.
+  const madeInert = new Set<HTMLElement>();
+  const setPageInert = (on: boolean): void => {
+    if (on) {
+      for (const el of Array.from(document.body.children) as HTMLElement[]) {
+        if (el === root || el.tagName === 'SCRIPT' || el.inert) continue;
+        el.inert = true;
+        madeInert.add(el);
+      }
+    } else {
+      madeInert.forEach((el) => (el.inert = false));
+      madeInert.clear();
+    }
+  };
+
   const setOpen = (open: boolean, returnFocus = false): void => {
+    setPageInert(open);
     root.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', String(open));
     toggle.textContent = (open ? toggle.dataset.labelClose : toggle.dataset.labelOpen) ?? '';
