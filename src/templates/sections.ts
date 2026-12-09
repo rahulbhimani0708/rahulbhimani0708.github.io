@@ -1,24 +1,24 @@
-import { sections, type SectionMeta } from '../content/site';
-import { esc } from './html';
+import { renderAillegent } from './sections/aillegent';
+import { renderCapabilities } from './sections/capabilities';
+import { renderContact } from './sections/contact';
+import { renderHero } from './sections/hero';
+import { renderQuantum } from './sections/quantum';
+import { renderTeaching } from './sections/teaching';
+import { renderWork } from './sections/work';
 
-/** Section eyebrow: mono, uppercase, accent colour, e.g. "02 / AILLEGENT". */
-export const eyebrow = (s: SectionMeta): string =>
-  `<p class="eyebrow">${esc(s.num)} / ${esc(s.label.toUpperCase())}</p>`;
+export interface RenderOptions {
+  /** Formspree endpoint from VITE_FORMSPREE_ENDPOINT; empty disables the form with a notice. */
+  formEndpoint: string;
+}
 
-/**
- * Phase 1: seven empty sections with anchors, eyebrows and accents.
- * Phase 2 fills each body from src/content/*.ts.
- */
-export function renderSections(): string {
-  return sections
-    .map(
-      (s) => `
-<section class="section section--${esc(s.id)}" id="${esc(s.id)}" data-section="${esc(s.id)}" data-accent="${esc(s.accent)}"
-  aria-label="${esc(s.label)}">
-  <div class="container">
-    ${eyebrow(s)}
-  </div>
-</section>`,
-    )
-    .join('\n');
+export function renderSections(opts: RenderOptions): string {
+  return [
+    renderHero(),
+    renderAillegent(),
+    renderQuantum(),
+    renderWork(),
+    renderTeaching(),
+    renderCapabilities(),
+    renderContact(opts.formEndpoint),
+  ].join('\n');
 }

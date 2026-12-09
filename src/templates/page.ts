@@ -1,7 +1,8 @@
 import { meta, nav } from '../content/site';
 import { renderFooter, renderNav } from './chrome';
 import { esc } from './html';
-import { renderSections } from './sections';
+import { renderSections, type RenderOptions } from './sections';
+import { renderOverlays } from './sections/work';
 
 /** <head> tags driven by content, injected at <!--head-->. SEO/OG/JSON-LD are completed in phase 6. */
 export function renderHead(): string {
@@ -12,12 +13,13 @@ export function renderHead(): string {
 }
 
 /** Full <body> markup, injected into index.html at <!--app-->. */
-export function renderPage(): string {
+export function renderPage(opts: RenderOptions): string {
   return `
 <a class="skip-link" href="#main">${esc(nav.skipLink)}</a>
 ${renderNav()}
 <main id="main">
-${renderSections()}
+${renderSections(opts)}
 </main>
-${renderFooter()}`;
+${renderFooter()}
+${renderOverlays()}`;
 }

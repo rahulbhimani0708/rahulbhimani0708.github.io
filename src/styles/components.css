@@ -101,10 +101,18 @@
   inset: 0 0 auto 0;
   z-index: 50;
   height: var(--nav-h);
+  border-bottom: 1px solid var(--line);
+}
+/* Glass lives on a pseudo-element: backdrop-filter on .nav itself would become the
+   containing block for the fixed mobile menu and trap it inside the bar. */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: var(--surface);
   -webkit-backdrop-filter: blur(var(--surface-blur));
   backdrop-filter: blur(var(--surface-blur));
-  border-bottom: 1px solid var(--line);
 }
 .nav__inner {
   display: flex;
@@ -117,6 +125,8 @@
   padding-inline: var(--side-pad);
 }
 .nav__logo {
+  position: relative;
+  z-index: 2;
   font-family: var(--font-mono);
   font-weight: 400;
   font-size: 1rem;

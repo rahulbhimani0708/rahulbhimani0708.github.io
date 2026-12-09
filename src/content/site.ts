@@ -69,3 +69,131 @@ export const footer = {
   reduceMotion: 'Reduce motion',
   reduceMotionOn: 'Motion reduced',
 } as const;
+
+/* ------------------------------------------------------------------ */
+/* Sections — copy from docs/DESIGN.md › Positioning and content.       */
+/* ------------------------------------------------------------------ */
+
+export const hero = {
+  eyebrow: 'Head of AI, Aillegent · Quantum AI Engineer · AI Instructor',
+  headline: 'I build AI that reasons — and the quantum-safe systems it runs on.',
+  sub: 'Agentic AI, LLM engineering and quantum computing, shipped as real products at Aillegent and taught to the next wave of builders.',
+  // Order and main action ("See the work") per docs/DESIGN.md › Hero and Information architecture.
+  primary: { label: 'See the work', href: '#work' },
+  secondary: { label: 'Start a project', href: '#contact' },
+  status: 'Open to AI engineering and training engagements',
+  // TODO(rahul): Open item 7 — add a portrait here or in Contact, or keep the site fully abstract?
+  // TODO(rahul): Open item 3 — stat chips (years in AI, projects shipped, IBM jobs run) only once confirmed.
+  stats: [] as Array<{ value: string; label: string }>,
+} as const;
+
+export interface Testimonial {
+  quote: string;
+  name: string;
+  company: string;
+}
+
+export const aillegent = {
+  heading: 'Aillegent — where the research ships.',
+  /** Body is split so "Aillegent" can link to aillegent.com. */
+  body: {
+    before: 'Co-founder and Head of AI at ',
+    linkText: 'Aillegent',
+    after: '. I lead the AI architecture behind our products and client builds, and run Aillegent AI Labs, our research arm.',
+  },
+  cards: [
+    { title: 'AI Labs', body: 'Applied research in agentic AI, self-improving models and quantum ML.' },
+    { title: '09AZ', body: 'AI question-paper generation for schools and coaching centres.' },
+    { title: 'Client engineering', body: 'Custom AI agents, LLM apps and automation for businesses.' },
+  ],
+  link: { label: 'Visit aillegent.com →', href: 'https://aillegent.com' },
+  // TODO(rahul): Open item 5 — 2–3 client quotes with name and company. The block stays hidden while empty.
+  testimonials: [] as Testimonial[],
+  // TODO(rahul): Open item 1 — keep SkillSync.ai (LinkedIn still lists you as founder), or drop it for Aillegent?
+  // TODO(rahul): Open item 2 — compact "Path" strip (freelance AI 2020–24, NexGen EduTech, CTO role, Aillegent), or leave to LinkedIn?
+} as const;
+
+export interface QuantumTile {
+  title: string;
+  body: string;
+  /** Opens a real destination: a project overlay or an external page. */
+  link?: { label: string; href: string };
+}
+
+export const quantum = {
+  heading: 'Quantum, hands-on.',
+  body: 'I design and run quantum circuits on real IBM quantum hardware with Qiskit and OpenQASM, and work on the security side of the quantum shift.',
+  tiles: [
+    {
+      title: 'Circuits on IBM hardware',
+      body: 'Qiskit and OpenQASM circuits validated on real devices, not only simulators.',
+    },
+    {
+      title: 'Google Quantum AI — Verifiable Quantum Circuit Compilation',
+      body: 'Competition entry on Kaggle.',
+      link: { label: 'Open project', href: '#work/quantum-circuit-compilation' },
+    },
+    {
+      title: 'PQVault Prime',
+      body: 'A file and key vault engine built on several post-quantum cryptography methods; Rust core, web showcase.',
+      link: { label: 'Open project', href: '#work/pqvault-prime' },
+    },
+    {
+      title: 'Low-cost QKD research',
+      body: 'Working toward quantum key distribution over 50+ km at a fraction of commercial cost.',
+    },
+  ] satisfies QuantumTile[],
+} as const;
+
+export const capabilities = {
+  heading: 'Capabilities',
+  groups: [
+    {
+      title: 'AI & LLMs',
+      tags: ['PyTorch', 'Hugging Face', 'LoRA/QLoRA', 'DPO', 'SFT', 'RAG', 'Vision-language models'],
+    },
+    {
+      title: 'Agents',
+      tags: ['Claude Agent SDK', 'Claude Code', 'LangGraph', 'CrewAI', 'AutoGen', 'MCP'],
+    },
+    {
+      title: 'Quantum',
+      tags: ['Qiskit', 'OpenQASM', 'IBM Quantum', 'Post-quantum cryptography', 'QKD'],
+    },
+    {
+      title: 'Shipping',
+      tags: ['Python', 'Rust', 'TypeScript', 'FastAPI', 'Flask', 'React', 'Supabase', 'Docker', 'AWS', 'GCP'],
+    },
+  ],
+} as const;
+
+export const contact = {
+  heading: 'Have something hard to build?',
+  body: "Tell me what you're working on. I reply within 24 hours.",
+  directHeading: 'Or reach me directly',
+  direct: [
+    { label: 'Email', href: `mailto:${person.email}`, text: person.email },
+    { label: 'LinkedIn', href: person.links.linkedin, text: 'LinkedIn' },
+    { label: 'GitHub', href: person.links.github, text: 'GitHub' },
+    { label: 'Kaggle', href: person.links.kaggle, text: 'Kaggle' },
+  ],
+  form: {
+    label: 'Contact form',
+    fields: {
+      name: 'Name',
+      email: 'Email',
+      organisation: 'Organisation',
+      organisationHint: 'optional',
+      type: 'Type',
+      typePlaceholder: 'Choose one',
+      message: 'Message',
+    },
+    types: ['AI engineering', 'Training', 'Quantum / security', 'Partnership', 'Other'],
+    submit: 'Send message',
+    sending: 'Sending…',
+    success: "Thanks — your message is on its way. I'll reply within 24 hours.",
+    error: 'Something went wrong sending that. Please email me directly instead.',
+    notConfigured: 'The form is not connected yet. Please email me directly for now.',
+    subject: 'New message from rahulbhimani0708.github.io',
+  },
+} as const;
