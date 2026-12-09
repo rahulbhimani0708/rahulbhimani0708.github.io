@@ -1,6 +1,5 @@
 /**
- * Boot. Phases 1–2: fonts, styles, nav, footer, work filter, project overlay, contact form.
- * Later phases add Lenis + GSAP (phase 4), the three.js stage via dynamic import (phase 3) and UI motion (phase 5).
+ * Boot. Each block below is owned by one workstream; edit only your own block.
  */
 import '@fontsource/space-grotesk/latin-600.css';
 import '@fontsource/space-grotesk/latin-700.css';
@@ -19,8 +18,15 @@ import { initNav } from './ui/nav';
 import { initOverlay } from './ui/overlay';
 import { initPrefs } from './ui/prefs';
 
+// --- core (phases 1–2) ---
 initNav();
 initPrefs();
 initWorkFilter();
 initOverlay();
 initForm();
+
+// --- SCENE + SCROLL (phases 3–4, scene agent) ---
+
+// --- UI MOTION (phase 5, ui agent) ---
+
+// --- HARDENING (phase 6, hardening agent) ---
